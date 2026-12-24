@@ -123,4 +123,13 @@ check(f.w[-1] == bytes([145]) + (-50).to_bytes(2, "big", signed=True) + (50).to_
 f = Fake(reply=b"\x01"); r = RoombaOIRobot("x", speed_mm_s=100, ser=f); f.w.clear()
 r.send(Cmd.FORWARD)
 check(f.w[-1] == bytes([145, 0, 0, 0, 0]), "Roomba: bumper pressed -> FORWARD becomes STOP")
+f = Fake(reply=b"")
+try:
+    RoombaOIRobot("x", ser=f)
+    check(False, "Roomba constructor must fail when the robot is silent")
+except RuntimeError:
+    check(True, "Roomba: silent robot (wrong baud/wiring) -> clear error at start-up")
+f = Fake(reply=b"\x00"); r = RoombaOIRobot("x", speed_mm_s=100, ser=f)
+f.reply = b""; f.w.clear(); r.send(Cmd.FORWARD)
+check(f.w[-1] == bytes([145, 0, 0, 0, 0]), "Roomba: sensor read times out -> FORWARD becomes STOP (fail closed)")
 print("\nALL TESTS PASSED")

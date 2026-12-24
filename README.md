@@ -31,6 +31,8 @@ Back-ends: `sim` (2-D house simulator), `serial` (ASCII letters to your own ESP3
 (left/right hand = previous/next, feet held = confirm); A* planning drives there (needs a robot pose,
 so simulator or SLAM robot).
 
+![simulated trip dock -> kitchen](docs/sim_goto.png)
+
 ## Quick start
 ```bash
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
@@ -43,6 +45,22 @@ python train.py data/calib_*.npz --out model.joblib    # read the cross-validate
 python run_live.py --board cyton --port COM3 --model model.joblib --robot sim
 ```
 Electrode names for your board are set in `config.py` (`CHANNEL_NAMES`); C3, Cz and C4 must be covered.
+
+## Known limitations
+- **Not validated on real EEG or hardware.** `demo_offline.py` (public data) and the live loop with a real
+  headset still need to be run and their accuracy reported here (table below is empty on purpose).
+- `train.py` reports **within-session** cross-validation only; accuracy on another day will be lower.
+- No EOG/EMG artifact rejection; eye blinks and jaw/neck tension can look like commands.
+- With 4 classes and a 2 s window, the safety gate (`P_MIN`, `MARGIN`, `N_CONFIRM` in `config.py`) will
+  often say STOP. That is intended; loosen it only after measuring false-command rates.
+- The Roomba Open Interface details (baud, byte order, Safe-mode behaviour) must be checked against the
+  spec of your model. The robot stops if it does not answer or a bumper/wheel-drop is reported.
+- `--mode goto` needs a robot pose (simulator or SLAM robot).
+
+| setup | subjects | accuracy (window level) | chance |
+|---|---|---|---|
+| BCI IV-2a, train day 1 -> test day 2 | _todo_ | _todo_ | 25% |
+| own headset, 4 classes, CV | _todo_ | _todo_ | 25% |
 
 ## Privacy
 EEG recordings and trained models are personal biometric data. `.gitignore` excludes

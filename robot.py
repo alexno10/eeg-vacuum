@@ -107,16 +107,25 @@ class RoombaOIRobot(Robot):
         # cliff / wheel-drop events. Check this in the OI spec of YOUR model.
         self.ser.write(bytes([self.SAFE]))
         time.sleep(0.1)
+        if self._read_flags() is None:      # no answer = wrong baud rate / wiring / robot asleep
+            raise RuntimeError("No answer from the robot. Check baud rate (57600 or 115200), "
+                               "wiring, ground, and that the robot is awake.")
 
     def _drive(self, right, left):   # OI order: RIGHT wheel first, then LEFT (mm/s)
         self.ser.write(struct.pack(">Bhh", self.DRIVE_DIRECT, int(right), int(left)))
 
-    def bumped(self):
-        """True if a bumper is pressed or a wheel dropped (bits 0-3 of packet 7)."""
+    def _read_flags(self):
+        """Packet 7 byte (bits 0-3 = bumpers / wheel drops) or None if the robot is silent."""
         self.ser.reset_input_buffer()
         self.ser.write(bytes([self.SENSORS, self.PACKET_BUMPS_DROPS]))
         b = self.ser.read(1)
-        return bool(b) and (b[0] & 0b1111) != 0
+        return b[0] if b else None
+
+    def bumped(self):
+        """True if a bumper is pressed, a wheel dropped, or the robot does not answer.
+        Fail CLOSED: silence is treated as danger."""
+        flags = self._read_flags()
+        return flags is None or (flags & 0b1111) != 0
 
     def send(self, cmd: Cmd):
         cmd, v = Cmd(cmd), self.v

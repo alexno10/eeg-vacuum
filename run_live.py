@@ -24,6 +24,9 @@ from streams import BrainFlowStream
 from view import SimView
 
 
+MAX_DATA_AGE_S = 1.0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--board", default="synthetic")
@@ -31,6 +34,8 @@ def main():
     ap.add_argument("--model", default="model.joblib")
     ap.add_argument("--robot", choices=["sim", "serial", "roomba"], default="sim")
     ap.add_argument("--robot-port", default="")
+    ap.add_argument("--robot-baud", type=int, default=115200,
+                    help="Roomba: 115200 (600+ series / Create 2) or 57600 (older 500 series)")
     ap.add_argument("--mode", choices=["drive", "goto"], default="drive")
     ap.add_argument("--no-gui", action="store_true")
     a = ap.parse_args()
@@ -41,7 +46,7 @@ def main():
         raise SystemExit(f"sampling rate {stream.fs} != model {meta['fs']}: re-calibrate")
     robot = {"sim": SimRobot,
              "serial": lambda: SerialASCIIRobot(a.robot_port),
-             "roomba": lambda: RoombaOIRobot(a.robot_port)}[a.robot]()
+             "roomba": lambda: RoombaOIRobot(a.robot_port, a.robot_baud)}[a.robot]()
     estop = EStop(); estop.listen_stdin()
     loop = ControlLoop(robot, config.MAP_OWN, mode=a.mode, estop=estop)
     view = SimView(robot, estop, enabled=(a.robot == "sim" and not a.no_gui))
@@ -60,8 +65,14 @@ def main():
         t_next = time.time()
         while True:
             t_next += config.STEP_S
-            w = stream.window(n)
-            if w.shape[1] < n:
+            w, age = stream.window_and_age(n)
+            if w.shape[1] < n or age > MAX_DATA_AGE_S:      # stalled / disconnected headset
+                robot.send(Cmd.STOP)
+                if last != Cmd.STOP:
+                    print("EEG data stale or missing -> STOP")
+                    last = Cmd.STOP
+                time.sleep(config.STEP_S)
+                t_next = time.time()
                 continue
             cmd = loop.step(dec.proba(preprocess(w, stream.fs)))
             if cmd != last:
