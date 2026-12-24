@@ -1,0 +1,17 @@
+# EEG recordings are personal biometric data - never commit them
+data/
+*.npz
+*.edf
+*.bdf
+*.fif
+# trained models contain statistics of your brain signals
+*.joblib
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
+.ipynb_checkpoints/
+# moabb / mne caches
+mne_data/
